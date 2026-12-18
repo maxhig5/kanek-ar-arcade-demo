@@ -1,0 +1,68 @@
+<!-- Soft-AR demo embed block (added by tools/build_arcade.py; not part of the live arcade) -->
+<style>
+  html.embed #hub-home, html.embed #hub-tokens, html.embed #hub-bar, html.embed #hub-lv,
+  html.embed .hub-foot, html.embed #btn-again, html.embed #btn-res-back, html.embed #intro-plays,
+  html.embed #pages { display: none !important; }
+  html.embed-fixed #btn-intro-back, html.embed-locked #btn-intro-back { display: none !important; }
+</style>
+<script>
+(function () {
+  var q = new URLSearchParams(location.search);
+  if (!q.has('embed')) return;
+  var de = document.documentElement, K = window.KA;
+  de.classList.add('embed');
+  if (!K || !K.on) return;
+  var fixed = q.get('game') || '';
+  var offered = (q.get('games') || '').split(',').filter(Boolean);
+  if (fixed) de.classList.add('embed-fixed');
+
+  function post(type, data) {
+    try { parent.postMessage(Object.assign({ type: 'kanek-arcade:' + type }, data || {}), location.origin); } catch (e) {}
+  }
+
+  // the player's look for this demo (never stored)
+  try {
+    if (K.character) K.character.set({
+      g: q.get('player') === 'f' ? 'f' : 'm',
+      c: q.get('jersey') || 'navy',
+      n: q.has('num') ? +q.get('num') : 10
+    }, { noStore: true });
+  } catch (e) {}
+
+  // picker: only the offered games on the hub
+  function filterHub() {
+    var tag = document.getElementById('hub-tag');
+    if (tag) tag.textContent = 'Pick a game. One round, five shots.';
+    if (!offered.length) return;
+    document.querySelectorAll('#hub-grid .tile').forEach(function (t) {
+      if (offered.indexOf(t.dataset.sport) < 0) t.remove();
+    });
+  }
+  var grid = document.getElementById('hub-grid');
+  if (grid) new MutationObserver(filterHub).observe(grid, { childList: true });
+
+  var stage = document.getElementById('stage'), game = fixed, locked = false;
+  K.on('ready', function () {
+    filterHub();
+    if (fixed && K.ui && stage && stage.dataset.screen !== 'intro') K.ui.openIntro(fixed);
+    post('ready', { screen: stage && stage.dataset.screen });
+  });
+  K.on('round:start', function (d) {
+    if (locked) return;
+    locked = true; game = (d && d.sport) || game;
+    de.classList.add('embed-locked');
+    post('round-start', { game: game });
+  });
+  if (stage) {
+    stage.addEventListener('pointerdown', function () {
+      if (stage.dataset.screen === 'play') post('attempt-start');
+    }, true);
+    new MutationObserver(function () { post('screen', { screen: stage.dataset.screen }); })
+      .observe(stage, { attributes: true, attributeFilter: ['data-screen'] });
+  }
+  K.on('attempt:complete', function (d) { post('attempt-end', { index: d && d.index }); });
+  K.on('round:complete', function (r) {
+    post('result', { game: game, total: r.total, made: r.made, rating: r.rating });
+  });
+})();
+</script>

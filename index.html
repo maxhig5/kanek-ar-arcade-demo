@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0b0f1a">
+<title>Kanek Soft AR Arcade · Demo</title>
+<link rel="icon" href="arcade/favicon-32.png">
+<style>
+  @font-face { font-family: 'Bungee'; src: url(assets/bungee.woff2) format('woff2'); font-display: swap; }
+  :root {
+    --bg: #0b0f1a; --panel: #141a2b; --line: rgba(255,255,255,.14); --ink: #fff; --dim: #aab3c8;
+    --red: #e52531; --red-d: #a8121c; --gold: #f2b705; --good: #31d47b;
+    --shout: 'Bungee', 'Arial Black', Impact, system-ui, sans-serif;
+    --body: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font-family: var(--body); overflow: hidden; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  [hidden] { display: none !important; }
+
+  /* ---------- landing ---------- */
+  .landing { position: fixed; inset: 0; overflow-y: auto; display: flex; flex-direction: column; align-items: center;
+    padding: max(28px, env(safe-area-inset-top)) 22px max(28px, env(safe-area-inset-bottom)); text-align: center;
+    background: radial-gradient(120% 70% at 50% 0%, #1b2440 0%, var(--bg) 60%); }
+  .landing .logo { width: 170px; margin: 18px 0 22px; }
+  .kicker { font-family: var(--shout); font-size: 12px; letter-spacing: .14em; color: var(--gold); }
+  .landing h1 { font-family: var(--shout); font-weight: 400; font-size: 28px; line-height: 1.1; margin: 8px 0 14px; }
+  .landing p.lede { max-width: 330px; margin: 0 0 26px; color: #dfe5f2; font-size: 15px; line-height: 1.45; text-transform: uppercase; letter-spacing: .02em; }
+  .btn-ready { font-family: var(--shout); font-size: 26px; padding: 14px 46px 12px; border: 0; border-radius: 12px; background: var(--red);
+    box-shadow: 0 6px 0 var(--red-d), 0 0 0 4px rgba(255,255,255,.12); transition: transform .08s; }
+  .btn-ready:active { transform: translateY(4px); box-shadow: 0 2px 0 var(--red-d), 0 0 0 4px rgba(255,255,255,.12); }
+  .demo-note { max-width: 320px; margin: 26px 0 8px; font-size: 12px; line-height: 1.5; color: var(--dim); }
+  .demo-note b { color: var(--ink); }
+  details.settings { width: 100%; max-width: 340px; margin-top: 14px; border: 1px solid var(--line); border-radius: 12px; background: rgba(255,255,255,.03); text-align: left; }
+  details.settings summary { list-style: none; padding: 12px 14px; font-size: 13px; font-weight: 600; color: var(--dim); }
+  details.settings summary::-webkit-details-marker { display: none; }
+  details.settings summary::after { content: '▾'; float: right; }
+  details[open].settings summary::after { content: '▴'; }
+  .set-body { padding: 0 14px 14px; display: grid; gap: 12px; }
+  .set-body label.row { display: grid; gap: 6px; font-size: 12px; color: var(--dim); }
+  .set-body select { font: inherit; font-size: 15px; padding: 9px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); }
+  .seg { display: flex; gap: 6px; }
+  .seg button { flex: 1; padding: 9px 0; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); font-size: 14px; }
+  .seg button.on { border-color: var(--gold); background: rgba(242,183,5,.14); }
+  .swatches { display: flex; gap: 8px; }
+  .swatches button { width: 34px; height: 34px; border-radius: 50%; border: 2px solid rgba(255,255,255,.25); }
+  .swatches button.on { border-color: #fff; box-shadow: 0 0 0 3px var(--gold); }
+  .set-hint { font-size: 11px; color: var(--dim); line-height: 1.4; }
+
+  /* ---------- camera view ---------- */
+  .ar { position: fixed; inset: 0; background: #000; touch-action: none; }
+  .ar video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .ar svg.overlay { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  .qr-outline { fill: rgba(242,183,5,.10); stroke: var(--gold); stroke-width: 3; stroke-linejoin: round; transition: opacity .25s; }
+  .qr-shadow { fill: rgba(0,0,0,.45); filter: blur(6px); transition: opacity .25s; }
+  .reticle { position: absolute; left: 50%; top: 46%; width: 210px; height: 210px; margin: -105px 0 0 -105px; pointer-events: none;
+    border-radius: 18px; box-shadow: 0 0 0 9999px rgba(0,0,0,.28); transition: opacity .3s; }
+  .reticle i { position: absolute; width: 38px; height: 38px; border: 4px solid #fff; }
+  .reticle i:nth-child(1) { left: 0; top: 0; border-right: 0; border-bottom: 0; border-radius: 16px 0 0 0; }
+  .reticle i:nth-child(2) { right: 0; top: 0; border-left: 0; border-bottom: 0; border-radius: 0 16px 0 0; }
+  .reticle i:nth-child(3) { right: 0; bottom: 0; border-left: 0; border-top: 0; border-radius: 0 0 16px 0; }
+  .reticle i:nth-child(4) { left: 0; bottom: 0; border-right: 0; border-top: 0; border-radius: 0 0 0 16px; }
+  .reticle.found { opacity: 0; }
+
+  .box { position: absolute; left: 0; top: 0; width: 360px; height: 480px; transform-origin: 50% 100%; will-change: transform;
+    border-radius: 16px; overflow: hidden; background: #0d1426;
+    box-shadow: 0 0 0 2px rgba(255,255,255,.85), 0 0 0 5px rgba(242,183,5,.55), 0 18px 40px rgba(0,0,0,.55);
+    opacity: 0; pointer-events: none; transition: opacity .25s; }
+  .box.show { opacity: 1; pointer-events: auto; }
+  .box.pop { animation: pop .42s cubic-bezier(.2,1.6,.4,1); }
+  @keyframes pop { from { filter: brightness(2); } to { filter: none; } }
+  .box iframe { width: 360px; height: 480px; border: 0; display: block; background: #0d1426; }
+  .box .loading { position: absolute; inset: 0; display: grid; place-items: center; font-family: var(--shout); font-size: 14px; color: var(--dim); pointer-events: none; }
+
+  .hud-top { position: absolute; left: 0; right: 0; top: 0; display: flex; align-items: center; gap: 8px;
+    padding: max(12px, env(safe-area-inset-top)) 12px 12px; pointer-events: none; }
+  .chip { pointer-events: none; display: inline-flex; align-items: center; gap: 7px; padding: 7px 11px; border-radius: 999px;
+    background: rgba(8,12,22,.72); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); font-size: 11px; font-weight: 700; letter-spacing: .08em; }
+  .chip .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--dim); }
+  .chip.on .dot { background: var(--good); box-shadow: 0 0 0 3px rgba(49,212,123,.25); }
+  .chip.lost .dot { background: var(--gold); }
+  .chip.pinned .dot { background: #6ea8ff; }
+  .hud-top .sp { flex: 1; }
+  .hbtn { pointer-events: auto; border: 0; border-radius: 999px; padding: 8px 12px; background: rgba(8,12,22,.72); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+    font-size: 12px; font-weight: 700; letter-spacing: .06em; }
+  .hbtn.on { background: #2b5fd9; }
+  .hint { position: absolute; left: 0; right: 0; bottom: 0; padding: 14px 18px max(18px, env(safe-area-inset-bottom)); text-align: center; pointer-events: none;
+    background: linear-gradient(transparent, rgba(0,0,0,.6)); }
+  .hint p { margin: 0 0 10px; font-family: var(--shout); font-size: 14px; line-height: 1.35; text-shadow: 0 2px 6px #000; }
+  .hint button { pointer-events: auto; border: 1px solid rgba(255,255,255,.5); background: rgba(8,12,22,.6); border-radius: 999px; padding: 9px 16px; font-size: 13px; font-weight: 600; }
+  .demo-tag { position: absolute; right: 10px; bottom: max(10px, env(safe-area-inset-bottom)); font-size: 10px; font-weight: 700; letter-spacing: .12em; color: rgba(255,255,255,.55); pointer-events: none; }
+
+  /* ---------- score + prize ---------- */
+  .sheet { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; padding: 20px; overflow-y: auto;
+    background: rgba(6,9,18,.82); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+  .card { width: 100%; max-width: 360px; text-align: center; padding: 26px 20px 22px; border-radius: 18px; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 20px 60px rgba(0,0,0,.5); }
+  .card .logo { width: 118px; margin-bottom: 12px; }
+  .card .k { font-family: var(--shout); font-size: 12px; letter-spacing: .1em; color: var(--gold); }
+  .big { font-family: var(--shout); font-size: 76px; line-height: 1; margin: 10px 0 4px; color: var(--gold); text-shadow: 0 4px 0 #8a5a00; }
+  .big small { font-size: 22px; color: var(--ink); text-shadow: none; }
+  .rating { font-family: var(--shout); font-size: 15px; margin-bottom: 18px; }
+  .board { text-align: left; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; margin: 0 0 8px; }
+  .board h3 { margin: 0; padding: 10px 12px; font-size: 11px; letter-spacing: .1em; color: var(--dim); background: rgba(255,255,255,.04); }
+  .board ol { list-style: none; margin: 0; padding: 0; }
+  .board li { display: grid; grid-template-columns: 30px 1fr auto; align-items: center; gap: 8px; padding: 10px 12px; border-top: 1px solid var(--line); font-size: 14px; }
+  .board li .rk { font-family: var(--shout); color: var(--dim); }
+  .board li .sc { font-family: var(--shout); font-size: 18px; }
+  .board li.me { background: rgba(242,183,5,.12); }
+  .board li.me .sc { color: var(--gold); }
+  .board li small { display: block; color: var(--dim); font-size: 11px; }
+  .fine { font-size: 11px; color: var(--dim); margin: 6px 0 18px; line-height: 1.45; }
+  .btn-main { width: 100%; font-family: var(--shout); font-size: 18px; padding: 13px 0 11px; border: 0; border-radius: 12px; background: var(--red); box-shadow: 0 5px 0 var(--red-d); }
+  .btn-main:active { transform: translateY(3px); box-shadow: 0 2px 0 var(--red-d); }
+  .btn-sub { margin-top: 14px; border: 0; background: none; color: var(--dim); font-size: 13px; font-weight: 600; text-decoration: underline; }
+  .prize-name { font-family: var(--shout); font-size: 34px; line-height: 1.1; margin: 12px 0 6px; }
+  .prize-line { font-size: 14px; color: #dfe5f2; margin-bottom: 14px; }
+  .stamp { display: inline-block; margin: 2px 0 16px; padding: 6px 12px; border: 2px dashed var(--gold); border-radius: 8px; font-size: 12px; font-weight: 800; letter-spacing: .12em; color: var(--gold); }
+  table.ranges { width: 100%; border-collapse: collapse; margin: 0 0 18px; font-size: 13px; text-align: left; }
+  table.ranges td { padding: 7px 10px; border-top: 1px solid var(--line); }
+  table.ranges td:first-child { color: var(--dim); width: 84px; font-variant-numeric: tabular-nums; }
+  table.ranges tr.won td { background: rgba(242,183,5,.14); color: var(--ink); font-weight: 700; }
+  .err { color: #ffb4b4; font-size: 13px; margin-top: 14px; max-width: 320px; line-height: 1.45; }
+</style>
+</head>
+<body>
+
+<!-- 1. Landing -->
+<section class="landing" id="landing">
+  <img class="logo" src="assets/logo-white.png" alt="Kanek">
+  <div class="kicker">SOFT AR ARCADE · DEMO</div>
+  <h1>THE GAME LIVES<br>ON THE CARD</h1>
+  <p class="lede">Point your camera at the QR code on the back of the card. A game appears on the code. Five shots, then your prize.</p>
+  <button class="btn-ready" id="btn-ready" type="button">READY</button>
+  <p class="err" id="cam-err" hidden></p>
+  <p class="demo-note"><b>Demo only.</b> No real prizes. Nothing is saved except a practice leaderboard on this phone, and nothing connects to the Kanek Arcade.</p>
+  <details class="settings" id="settings">
+    <summary>Demo settings</summary>
+    <div class="set-body">
+      <label class="row">Game for this code
+        <select id="set-game"></select>
+      </label>
+      <div class="row"><div class="set-hint">Player</div>
+        <div class="seg" id="set-player"><button type="button" data-v="m">Male</button><button type="button" data-v="f">Female</button></div>
+      </div>
+      <div class="row"><div class="set-hint">Jersey color</div><div class="swatches" id="set-jersey"></div></div>
+      <div class="set-hint">These settings stand in for what an admin would choose on the short code in the Kanek portal. The page link updates, so you can share a link with a setup built in.</div>
+    </div>
+  </details>
+</section>
+
+<!-- 2. Camera view -->
+<section class="ar" id="ar" hidden>
+  <video id="cam" playsinline muted autoplay></video>
+  <svg class="overlay" id="overlay">
+    <ellipse class="qr-shadow" id="qr-shadow" rx="0" ry="0" opacity="0"></ellipse>
+    <polygon class="qr-outline" id="qr-outline" points="" opacity="0"></polygon>
+  </svg>
+  <div class="reticle" id="reticle"><i></i><i></i><i></i><i></i></div>
+  <div class="box" id="box">
+    <div class="loading" id="box-loading">LOADING…</div>
+    <iframe id="game" title="Kanek Sports Arcade game" allow="autoplay; fullscreen" src="about:blank"></iframe>
+  </div>
+  <div class="hud-top">
+    <span class="chip" id="status"><span class="dot"></span><span id="status-t">LOOKING FOR THE CODE</span></span>
+    <span class="sp"></span>
+    <button class="hbtn" id="btn-pin" type="button">PIN</button>
+    <button class="hbtn" id="btn-close" type="button" aria-label="Close">✕</button>
+  </div>
+  <div class="hint" id="hint">
+    <p id="hint-t">Point your camera at the QR code<br>on the back of the card</p>
+    <button type="button" id="btn-onscreen" hidden>No card? Play on screen</button>
+  </div>
+  <div class="demo-tag">DEMO</div>
+</section>
+
+<!-- 3. Score -->
+<section class="sheet" id="score" hidden>
+  <div class="card">
+    <img class="logo" src="assets/logo-white.png" alt="Kanek">
+    <div class="k" id="sc-game">GAME</div>
+    <div class="big"><span id="sc-total">0</span><small>/100</small></div>
+    <div class="rating" id="sc-rating"></div>
+    <div class="board"><h3>TOP 3 · DEMO BOARD</h3><ol id="sc-board"></ol></div>
+    <p class="fine">Demo board: scores stay on this phone only and never reach the Kanek Arcade leaderboards.</p>
+    <button class="btn-main" id="btn-prize" type="button">SEE YOUR PRIZE ▸</button>
+  </div>
+</section>
+
+<!-- 4. Prize -->
+<section class="sheet" id="prize" hidden>
+  <div class="card">
+    <img class="logo" src="assets/logo-white.png" alt="Kanek">
+    <div class="k" id="pz-k">YOU WON</div>
+    <div class="prize-name" id="pz-name">—</div>
+    <div class="prize-line" id="pz-line"></div>
+    <div class="stamp">DEMO · NOT A REAL PRIZE</div>
+    <table class="ranges" id="pz-ranges"></table>
+    <button class="btn-main" id="btn-again" type="button">PLAY AGAIN</button>
+    <button class="btn-sub" id="btn-restart" type="button">Back to start</button>
+  </div>
+</section>
+
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+
+  // ---------------------------------------------------------------- settings
+  var GAMES = [
+    ['soccer', 'Penalty Shootout'], ['hockey', 'Penalty Shot'], ['football', 'Field Goals'], ['qb', 'QB Challenge'],
+    ['basketball', 'Free Throws'], ['golf', 'Putting'], ['tennis', 'Match Point'], ['baseball', 'Home Run Derby'],
+    ['trap', 'Trap Shooting'], ['finallap', 'Final Lap'], ['volleyball', 'Volleyball Spikes'], ['bowling', 'Perfect Game'],
+    ['lacrosse', 'Top Shelf'], ['archery', 'Bullseye']
+  ];
+  var NAME = {}; GAMES.forEach(function (g) { NAME[g[0]] = g[1]; });
+  var JERSEYS = [['navy', '#14257a'], ['red', '#c8102e'], ['royal', '#1f5bd8'], ['green', '#1e8c3a'], ['gold', '#f2b705'], ['black', '#1c1c1c']];
+  // starting score ranges from the integration spec (Kanek Demos prize pool)
+  var RANGES = [
+    [99, 100, 'Kanek Cash'], [93, 98, 'Free Bet'], [85, 92, 'Match Play'],
+    [75, 84, 'BOGO'], [60, 74, 'Free Drink'], [0, 59, null]
+  ];
+
+  var qs = new URLSearchParams(location.search);
+  var cfg = {
+    game: NAME[qs.get('game')] ? qs.get('game') : 'choose',
+    player: qs.get('player') === 'f' ? 'f' : 'm',
+    jersey: JERSEYS.some(function (j) { return j[0] === qs.get('jersey'); }) ? qs.get('jersey') : 'navy'
+  };
+  function saveCfg() {
+    var p = new URLSearchParams();
+    if (cfg.game !== 'choose') p.set('game', cfg.game);
+    if (cfg.player !== 'm') p.set('player', cfg.player);
+    if (cfg.jersey !== 'navy') p.set('jersey', cfg.jersey);
+    var s = p.toString();
+    try { history.replaceState(null, '', location.pathname + (s ? '?' + s : '')); } catch (e) {}
+  }
+  (function buildSettings() {
+    var sel = $('set-game');
+    sel.innerHTML = '<option value="choose">Player chooses (all 14 games)</option>' +
+      GAMES.map(function (g) { return '<option value="' + g[0] + '">' + g[1] + '</option>'; }).join('');
+    sel.value = cfg.game;
+    sel.addEventListener('change', function () { cfg.game = sel.value; saveCfg(); });
+    var seg = $('set-player');
+    function paintSeg() { seg.querySelectorAll('button').forEach(function (b) { b.classList.toggle('on', b.dataset.v === cfg.player); }); }
+    seg.querySelectorAll('button').forEach(function (b) { b.addEventListener('click', function () { cfg.player = b.dataset.v; paintSeg(); saveCfg(); }); });
+    paintSeg();
+    var sw = $('set-jersey');
+    sw.innerHTML = JERSEYS.map(function (j) { return '<button type="button" data-v="' + j[0] + '" style="background:' + j[1] + '" aria-label="' + j[0] + '"></button>'; }).join('');
+    function paintSw() { sw.querySelectorAll('button').forEach(function (b) { b.classList.toggle('on', b.dataset.v === cfg.jersey); }); }
+    sw.querySelectorAll('button').forEach(function (b) { b.addEventListener('click', function () { cfg.jersey = b.dataset.v; paintSw(); saveCfg(); }); });
+    paintSw();
+    if (qs.toString()) $('settings').open = false;
+  })();
+
+  function show(id) {
+    ['landing', 'ar', 'score', 'prize'].forEach(function (s) { $(s).hidden = s !== id; });
+  }
+
+  // ---------------------------------------------------------------- camera + detection
+  var video = $('cam'), stream = null, running = false;
+  var det = { native: null, worker: null, busy: false, id: 0, canvas: document.createElement('canvas') };
+  det.ctx = det.canvas.getContext('2d', { willReadFrequently: true });
+  var seen = null, lastSeen = 0, everSeen = false;
+
+  async function setupDetector() {
+    if (det.native || det.worker) return;
+    if ('BarcodeDetector' in window) {
+      try {
+        var f = await window.BarcodeDetector.getSupportedFormats();
+        if (f.indexOf('qr_code') >= 0) det.native = new window.BarcodeDetector({ formats: ['qr_code'] });
+      } catch (e) { det.native = null; }
+    }
+    if (!det.native) {
+      det.worker = new Worker('qr-worker.js');
+      det.worker.onmessage = function (e) {
+        det.busy = false;
+        var m = e.data;
+        if (m.pts) found(m.pts.map(function (p) { return { x: p.x / m.scale, y: p.y / m.scale }; }));
+      };
+    }
+  }
+
+  function biggest(codes) {
+    var best = null, area = 0;
+    codes.forEach(function (c) {
+      var p = c.cornerPoints; if (!p || p.length < 4) return;
+      var a = Math.abs((p[1].x - p[0].x) * (p[3].y - p[0].y) - (p[1].y - p[0].y) * (p[3].x - p[0].x));
+      if (a > area) { area = a; best = p; }
+    });
+    return best;
+  }
+
+  function scan() {
+    if (!running || det.busy || video.readyState < 2 || !video.videoWidth) return;
+    det.busy = true;
+    if (det.native) {
+      det.native.detect(video).then(function (codes) {
+        det.busy = false;
+        var p = biggest(codes || []);
+        if (p) found(p.map(function (q) { return { x: q.x, y: q.y }; }));
+      }).catch(function () { det.busy = false; });
+      return;
+    }
+    var vw = video.videoWidth, vh = video.videoHeight, scale = Math.min(1, 720 / Math.max(vw, vh));
+    var w = Math.round(vw * scale), h = Math.round(vh * scale);
+    if (det.canvas.width !== w) { det.canvas.width = w; det.canvas.height = h; }
+    try {
+      det.ctx.drawImage(video, 0, 0, w, h);
+      var img = det.ctx.getImageData(0, 0, w, h);
+      det.worker.postMessage({ id: ++det.id, w: w, h: h, scale: scale, buf: img.data.buffer }, [img.data.buffer]);
+    } catch (e) { det.busy = false; }
+  }
+
+  // video pixels -> screen pixels (the video fills the screen with object-fit: cover)
+  function toScreen(p) {
+    var W = innerWidth, H = innerHeight, vw = video.videoWidth, vh = video.videoHeight;
+    var s = Math.max(W / vw, H / vh);
+    return { x: (W - vw * s) / 2 + p.x * s, y: (H - vh * s) / 2 + p.y * s };
+  }
+
+  function found(pts) {
+    var q = pts.map(toScreen);
+    var cx = (q[0].x + q[1].x + q[2].x + q[3].x) / 4, cy = (q[0].y + q[1].y + q[2].y + q[3].y) / 4;
+    var d = function (a, b) { return Math.hypot(a.x - b.x, a.y - b.y); };
+    var side = (d(q[0], q[1]) + d(q[1], q[2]) + d(q[2], q[3]) + d(q[3], q[0])) / 4;
+    var roll = Math.atan2((q[1].y - q[0].y) + (q[2].y - q[3].y), (q[1].x - q[0].x) + (q[2].x - q[3].x));
+    seen = { q: q, cx: cx, cy: cy, side: side, roll: roll };
+    lastSeen = performance.now();
+    if (!everSeen) { everSeen = true; onFirstFind(); }
+  }
+
+  // ---------------------------------------------------------------- the game box
+  var BOX_W = 360, BOX_H = 480;
+  var box = $('box'), frame = $('game');
+  var st = { x: 0, y: 0, w: 0, roll: 0, init: false };       // what is drawn
+  var mode = 'scan';                                          // scan | card | lost | pinned | screen
+  var frozen = false, freezeUntil = 0, unfreezeAt = 0, inPlay = false, roundDone = false;
+  var shown = false;
+
+  function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+
+  // targets give the box's bottom-centre point (x, y), its width and its roll
+  function screenTarget() {
+    var W = innerWidth, H = innerHeight;
+    var w = Math.min(W * 0.94, (H - 130) * BOX_W / BOX_H), h = w * BOX_H / BOX_W;
+    return { x: W / 2, y: H / 2 + 14 + h / 2, w: w, roll: 0 };
+  }
+
+  function cardTarget() {
+    var W = innerWidth, H = innerHeight, s = seen;
+    var w = clamp(s.side * 2.4, W * 0.52, Math.min(W * 0.76, (H - 170) * BOX_W / BOX_H));
+    var h = w * BOX_H / BOX_W;
+    // stands on the code: bottom edge on the upper part of the QR, so the code and its outline show below
+    var x = s.cx, y = s.cy - s.side * 0.3;
+    var m = 8;
+    x = clamp(x, w / 2 + m, W - w / 2 - m);
+    y = clamp(y, h + 62, H - 16);
+    var r = clamp(s.roll * 0.6, -0.3, 0.3);
+    return { x: x, y: y, w: w, roll: r };
+  }
+
+  var lastT = performance.now();
+  function tick(t) {
+    if (!running) return;
+    var dt = Math.min(64, t - lastT); lastT = t;
+    scan();
+
+    var now = performance.now();
+    if (frozen && (now > freezeUntil || (unfreezeAt && now > unfreezeAt))) { frozen = false; unfreezeAt = 0; }
+
+    var fresh = seen && now - lastSeen < 900;
+    if (mode !== 'pinned' && mode !== 'screen' && mode !== 'scan' && !frozen) mode = fresh ? 'card' : 'lost';
+    if (mode === 'scan' && fresh) mode = 'card';
+
+    var target = null;
+    if (mode === 'card' && seen) target = cardTarget();
+    else if (mode === 'lost' || mode === 'pinned' || mode === 'screen') target = screenTarget();
+
+    if (target && !frozen) {
+      if (!st.init) { st.x = target.x; st.y = target.y; st.w = target.w; st.roll = target.roll; st.init = true; }
+      var tp = inPlay ? 240 : 110, ts = inPlay ? 320 : 180;
+      var kp = 1 - Math.exp(-dt / tp), ks = 1 - Math.exp(-dt / ts);
+      st.x += (target.x - st.x) * kp; st.y += (target.y - st.y) * kp;
+      st.w += (target.w - st.w) * ks; st.roll += (target.roll - st.roll) * ks;
+    }
+    if (st.init) {
+      var sc = st.w / BOX_W;
+      box.style.transform = 'translate(' + (st.x - BOX_W / 2).toFixed(1) + 'px,' + (st.y - BOX_H).toFixed(1) + 'px) rotate(' + st.roll.toFixed(4) + 'rad) scale(' + sc.toFixed(4) + ')';
+    }
+
+    // the code's outline and the shadow the box stands on
+    var outline = $('qr-outline'), shadow = $('qr-shadow');
+    if (fresh) {
+      outline.setAttribute('points', seen.q.map(function (p) { return p.x.toFixed(1) + ',' + p.y.toFixed(1); }).join(' '));
+      outline.setAttribute('opacity', '1');
+      shadow.setAttribute('cx', seen.cx); shadow.setAttribute('cy', seen.cy);
+      shadow.setAttribute('rx', seen.side * 0.9); shadow.setAttribute('ry', seen.side * 0.32);
+      shadow.setAttribute('opacity', mode === 'card' ? '1' : '0');
+    } else { outline.setAttribute('opacity', '0'); shadow.setAttribute('opacity', '0'); }
+
+    paintStatus(fresh);
+    requestAnimationFrame(tick);
+  }
+
+  var lastStatus = '';
+  function paintStatus(fresh) {
+    var cls = '', txt = 'LOOKING FOR THE CODE';
+    if (mode === 'card') { cls = 'on'; txt = frozen ? 'ON THE CARD · HOLDING STILL' : 'ON THE CARD'; }
+    else if (mode === 'lost') { cls = 'lost'; txt = 'CARD LOST · PLAYING ON SCREEN'; }
+    else if (mode === 'pinned') { cls = 'pinned'; txt = fresh ? 'PINNED · CARD IN VIEW' : 'PINNED TO SCREEN'; }
+    else if (mode === 'screen') { cls = 'pinned'; txt = 'PLAYING ON SCREEN'; }
+    var key = cls + txt;
+    if (key === lastStatus) return;
+    lastStatus = key;
+    $('status').className = 'chip ' + cls;
+    $('status-t').textContent = txt;
+    $('reticle').classList.toggle('found', mode !== 'scan');
+    $('hint').hidden = mode !== 'scan';
+    $('btn-pin').hidden = mode === 'scan' || mode === 'screen';
+  }
+
+  function showBox() {
+    if (shown) return;
+    shown = true;
+    box.classList.add('show', 'pop');
+    setTimeout(function () { box.classList.remove('pop'); }, 500);
+  }
+  function onFirstFind() {
+    if (!running) return;
+    if (mode === 'scan') mode = 'card';
+    showBox();
+    buzz(18);
+  }
+  function buzz(ms) { try { navigator.vibrate && navigator.vibrate(ms); } catch (e) {} }
+
+  $('btn-pin').addEventListener('click', function () {
+    mode = mode === 'pinned' ? (seen && performance.now() - lastSeen < 900 ? 'card' : 'lost') : 'pinned';
+    $('btn-pin').classList.toggle('on', mode === 'pinned');
+    $('btn-pin').textContent = mode === 'pinned' ? 'UNPIN' : 'PIN';
+  });
+  $('btn-onscreen').addEventListener('click', function () {
+    mode = 'screen'; st.init = false; showBox();
+  });
+  $('btn-close').addEventListener('click', function () { stopAR(); show('landing'); });
+
+  // ---------------------------------------------------------------- the round
+  var result = null;
+  function gameUrl() {
+    var p = new URLSearchParams();
+    p.set('embed', '1'); p.set('player', cfg.player); p.set('jersey', cfg.jersey); p.set('num', '10');
+    if (cfg.game !== 'choose') p.set('game', cfg.game);
+    return 'arcade/index.html?' + p.toString() + (cfg.game !== 'choose' ? '#' + cfg.game : '');
+  }
+
+  window.addEventListener('message', function (e) {
+    if (e.origin !== location.origin || e.source !== frame.contentWindow) return;
+    var m = e.data || {};
+    switch (m.type) {
+      case 'kanek-arcade:ready': $('box-loading').hidden = true; break;
+      case 'kanek-arcade:round-start': inPlay = true; break;
+      case 'kanek-arcade:attempt-start':
+        if (!frozen) { frozen = true; freezeUntil = performance.now() + 6000; unfreezeAt = 0; }
+        break;
+      case 'kanek-arcade:attempt-end': unfreezeAt = performance.now() + 350; break;
+      case 'kanek-arcade:result':
+        if (roundDone) break;
+        roundDone = true; inPlay = false; frozen = false;
+        result = { game: m.game, total: m.total | 0, rating: m.rating || '' };
+        setTimeout(finishRound, 2600);
+        break;
+    }
+  });
+
+  function finishRound() {
+    stopAR();
+    var list = board(); var entry = { s: result.total, g: result.game, t: Date.now() };
+    list.push(entry); list.sort(function (a, b) { return b.s - a.s || a.t - b.t; });
+    try { localStorage.setItem('kanek.softar.demo.scores', JSON.stringify(list.slice(0, 20))); } catch (e) {}
+    $('sc-game').textContent = (NAME[result.game] || 'Sports Arcade').toUpperCase();
+    $('sc-total').textContent = result.total;
+    $('sc-rating').textContent = String(result.rating).toUpperCase();
+    var top = list.slice(0, 3);
+    $('sc-board').innerHTML = top.map(function (r, i) {
+      var me = r === entry;
+      return '<li class="' + (me ? 'me' : '') + '"><span class="rk">' + (i + 1) + '</span><span>' + (me ? 'YOU · JUST NOW' : 'EARLIER PLAY') +
+        '<small>' + (NAME[r.g] || '') + '</small></span><span class="sc">' + r.s + '</span></li>';
+    }).join('') + (top.indexOf(entry) < 0 ? '<li class="me"><span class="rk">–</span><span>YOU · JUST NOW<small>' + (NAME[entry.g] || '') + '</small></span><span class="sc">' + entry.s + '</span></li>' : '');
+    show('score');
+  }
+  function board() {
+    try { var v = JSON.parse(localStorage.getItem('kanek.softar.demo.scores') || '[]'); return Array.isArray(v) ? v : []; } catch (e) { return []; }
+  }
+
+  $('btn-prize').addEventListener('click', function () {
+    var s = result.total, won = RANGES.find(function (r) { return s >= r[0] && s <= r[1]; });
+    if (won && won[2]) {
+      $('pz-k').textContent = 'YOU WON';
+      $('pz-name').textContent = won[2].toUpperCase();
+      $('pz-line').textContent = 'Score ' + s + ' lands in the ' + won[0] + '–' + won[1] + ' range.';
+    } else {
+      $('pz-k').textContent = 'THANKS FOR PLAYING';
+      $('pz-name').textContent = 'SO CLOSE';
+      $('pz-line').textContent = 'Score ' + s + '. A score of 60 or more wins a prize.';
+    }
+    $('pz-ranges').innerHTML = RANGES.map(function (r) {
+      return '<tr class="' + (r === won ? 'won' : '') + '"><td>' + r[0] + '–' + r[1] + '</td><td>' + (r[2] || 'No prize') + '</td></tr>';
+    }).join('');
+    show('prize');
+  });
+  $('btn-again').addEventListener('click', startAR);
+  $('btn-restart').addEventListener('click', function () { show('landing'); });
+
+  // ---------------------------------------------------------------- start / stop
+  async function startAR() {
+    $('cam-err').hidden = true;
+    show('ar');
+    mode = 'scan'; seen = null; everSeen = false; shown = false; frozen = false; inPlay = false; roundDone = false; result = null;
+    st.init = false; lastStatus = '';
+    box.classList.remove('show'); $('box-loading').hidden = false;
+    $('btn-pin').classList.remove('on'); $('btn-pin').textContent = 'PIN';
+    $('btn-onscreen').hidden = true;
+    frame.src = gameUrl();
+    running = true; lastT = performance.now();
+    requestAnimationFrame(tick);
+    setTimeout(function () { if (running && mode === 'scan') $('btn-onscreen').hidden = false; }, 8000);
+    try {
+      await setupDetector();
+      if (!stream) {
+        stream = await navigator.mediaDevices.getUserMedia({
+          audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } }
+        });
+      }
+      video.srcObject = stream;
+      await video.play().catch(function () {});
+    } catch (e) {
+      $('hint-t').innerHTML = 'Camera is blocked.<br>Allow camera access for this page, or play on screen.';
+      $('btn-onscreen').hidden = false;
+    }
+  }
+  function stopAR() {
+    running = false;
+    if (stream) { stream.getTracks().forEach(function (t) { t.stop(); }); stream = null; }
+    video.srcObject = null;
+    frame.src = 'about:blank';
+    box.classList.remove('show');
+  }
+
+  $('btn-ready').addEventListener('click', function () {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      $('cam-err').textContent = 'This browser cannot open the camera here. Try Safari on iPhone or Chrome on Android.';
+      $('cam-err').hidden = false;
+    }
+    startAR();
+  });
+
+  // for automated checks only
+  window.__softar = { state: function () { return { mode: mode, frozen: frozen, st: st, seen: seen, shown: shown, detector: det.native ? 'native' : 'jsqr' }; } };
+})();
+</script>
+</body>
+</html>
